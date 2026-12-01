@@ -8,11 +8,13 @@
  *    cuando se enlazó (su fecha de creación es más de 7 días anterior a su última importación), 'yes' si no.
  *    Un producto que crea el importador tiene la misma fecha que su importación; los enlazados por SKU,
  *    meses antes.
+ * 2. Joyas ya importadas: se les agrega la categoría de su tipo dentro del género (Joyas → Mujer → Aretes),
+ *    sin quitar ninguna (HSY_CATEGORIES::add_jewelry_type).
  */
 class HSY_HOOK_MIGRATE
 {
     const OPTION = 'HSY_MIGRATION';
-    const VERSION = 1;
+    const VERSION = 2;
 
     /** Diferencia mínima entre la fecha del producto y su importación para considerarlo ya existente. */
     const EXISTING_GAP = 7 * DAY_IN_SECONDS;
@@ -24,13 +26,20 @@ class HSY_HOOK_MIGRATE
 
     public static function run()
     {
-        if ((int) get_option(self::OPTION, 0) >= self::VERSION) {
+        $done = (int) get_option(self::OPTION, 0);
+        if ($done >= self::VERSION) {
             return;
         }
-        if (!self::created_meta()) {
-            return; // se reintenta en la próxima carga de wp-admin
+        if ($done < 1) {
+            if (!self::created_meta()) {
+                return; // se reintenta en la próxima carga de wp-admin
+            }
+            update_option(self::OPTION, 1, false);
         }
-        update_option(self::OPTION, self::VERSION, false);
+        if ($done < 2) {
+            self::jewelry_types();
+            update_option(self::OPTION, 2, false);
+        }
     }
 
     private static function created_meta()
@@ -64,6 +73,26 @@ class HSY_HOOK_MIGRATE
         wp_cache_flush();
         HSY_LOG_SERVICE::add('migracion', ['version' => 1, 'productos_ya_existentes' => $existing]);
         return true;
+    }
+
+    /** Solo las joyas del catálogo guardado: no carga los demás productos. */
+    private static function jewelry_types()
+    {
+        $config = (new HSY_USE_DATA_CONFIG())->get();
+        $map = HSY_IMPORTER::imported_map();
+        $updated = [];
+        foreach ((new HSY_USE_DATA_CATALOG())->items() as $source_id => $item) {
+            $product_id = $map[(string) $source_id] ?? 0;
+            if (!$product_id || !HSY_CATEGORIES::is_jewelry($item['brand'] ?? '', $config)) {
+                continue;
+            }
+            $product = wc_get_product($product_id);
+            if ($product && HSY_CATEGORIES::add_jewelry_type($product, $config)) {
+                $product->save();
+                $updated[] = $product_id;
+            }
+        }
+        HSY_LOG_SERVICE::add('migracion', ['version' => 2, 'joyas_actualizadas' => count($updated), 'ids' => $updated]);
     }
 }
 

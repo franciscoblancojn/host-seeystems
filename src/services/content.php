@@ -568,6 +568,14 @@ SALIDA (texto plano, una sola línea, sin formato):";
                 $by_name[$attribute->get_name()] = implode(', ', $attribute->get_options());
             }
         }
+        // Sin características propias (p. ej. un producto que ya existía y se enlazó por SKU sin actualizar
+        // «Características»): se usan las del catálogo guardado.
+        if (!$by_name) {
+            $item = (new HSY_USE_DATA_CATALOG())->item($product->get_meta(HSY_SOURCE_META));
+            if ($item && !empty($item['attributes']) && is_array($item['attributes'])) {
+                $by_name = array_map('strval', $item['attributes']);
+            }
+        }
         // Joyas: aunque el producto se importara con Correa / Caja, a la IA le llegan Material / Color.
         $is_jewelry = HSY_CATEGORIES::is_jewelry(is_array($brands) ? implode(' ', $brands) : '', $config);
         if ($is_jewelry) {

@@ -4,6 +4,14 @@ Todos los cambios importantes del plugin Host Seeystems. Formato basado en [Keep
 
 > ✍️ Antes de publicar, agrega arriba una sección `## [Sin publicar]` con los cambios. `npm run push-v -- patch|minor|major` la renombra a `## [X.Y.Z] - fecha`, y no publica si esa sección no existe.
 
+## [1.11.0] - 2026-11-30
+
+### ✨ Añadido
+- 💍 **Categoría por tipo de joya**: dentro de Joyas → Mujer / Hombre se crea y asigna la del tipo, con el nombre del catálogo en plural (Aretes, Brazaletes, Pendientes, Collares…). Al importar una joya nueva queda en Joyas → Mujer → Aretes; a una joya que ya tenía categorías se le agregan las que falten de su rama, sin quitar ninguna. Las joyas ya importadas la reciben con una migración automática al cargar wp-admin.
+
+### 🐛 Corregido
+- Los productos sin características propias (los que ya existían y se enlazaron por SKU sin actualizar «Características») llegaban a la IA y al CSV casi sin contexto (sin género, correa, caja ni tamaño) y su tabla de especificaciones salía incompleta. Ahora se usan las características del catálogo guardado.
+
 ## [1.10.0] - 2026-11-28
 
 ### ✨ Añadido

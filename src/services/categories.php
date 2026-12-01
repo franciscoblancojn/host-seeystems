@@ -78,13 +78,14 @@ class HSY_CATEGORIES
     }
 
     /**
-     * IDs de categorías para un producto normalizado del catálogo. Puede crear «Joyas» y sus géneros.
+     * IDs de categorías para un producto normalizado del catálogo. Puede crear «Joyas», sus géneros y,
+     * dentro de cada género, la categoría del tipo de joya (Joyas → Mujer → Aretes).
      */
     public static function ids_for($item, $config)
     {
         $gender = self::gender_key($item['attributes']['Género'] ?? '');
         if (self::is_jewelry($item['brand'] ?? '', $config)) {
-            return self::jewelry_ids($gender, $config);
+            return self::jewelry_ids($gender, $config, self::jewelry_type($item['name'] ?? ''));
         }
         $map = self::map($config);
         $ids = array_map('intval', (array) ($map[$gender] ?? []));
@@ -280,7 +281,45 @@ class HSY_CATEGORIES
 
     // ------------------------------------------------------------------ internos
 
-    private static function jewelry_ids($gender, $config)
+    /**
+     * Nombre de la categoría del tipo de joya a partir del nombre del catálogo, en plural:
+     * «Aretes» → Aretes, «Brazalete» → Brazaletes, «COLLAR» → Collares. Vacío si no hay nombre.
+     */
+    public static function jewelry_type($name)
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', (string) $name));
+        if ('' === $name) {
+            return '';
+        }
+        $name = mb_strtoupper(mb_substr($name, 0, 1)) . mb_strtolower(mb_substr($name, 1));
+        if (preg_match('/s$/iu', $name)) {
+            return $name;
+        }
+        return $name . (preg_match('/[aeiouáéíóú]$/iu', $name) ? 's' : 'es');
+    }
+
+    /**
+     * Agrega a una joya importada las categorías que le falten de su rama (Joyas → género → tipo), sin quitar
+     * ninguna. Usa el catálogo guardado (marca, nombre y género del producto de origen). No guarda.
+     * Devuelve true si cambió algo.
+     */
+    public static function add_jewelry_type($product, $config)
+    {
+        $item = (new HSY_USE_DATA_CATALOG())->item($product->get_meta(HSY_SOURCE_META));
+        if (!$item || !self::is_jewelry($item['brand'] ?? '', $config)) {
+            return false;
+        }
+        $ids = self::ids_for($item, $config);
+        $current = array_map('intval', $product->get_category_ids());
+        $missing = array_diff($ids, $current);
+        if (!$missing) {
+            return false;
+        }
+        $product->set_category_ids(array_values(array_unique(array_merge($current, $ids))));
+        return true;
+    }
+
+    private static function jewelry_ids($gender, $config, $type = '')
     {
         $root_name = trim((string) ($config['jewelry_category'] ?? '')) ?: 'Joyas';
         $root = self::ensure($root_name, 0);
@@ -298,6 +337,11 @@ class HSY_CATEGORIES
             $child = self::ensure($name, $root);
             if ($child) {
                 $ids[] = $child;
+                // Tipo de joya dentro del género: Joyas → Mujer → Aretes.
+                $type_id = '' !== $type ? self::ensure($type, $child) : 0;
+                if ($type_id) {
+                    $ids[] = $type_id;
+                }
             }
         }
         return $ids;

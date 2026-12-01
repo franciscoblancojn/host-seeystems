@@ -91,6 +91,10 @@ class HSY_IMPORTER
                 $assign_categories = false;
                 $warnings[] = 'Sin categoría: el género «' . ($item['attributes']['Género'] ?? '') . '» no tiene regla en Importación → Categorías.';
             }
+        } elseif (HSY_CATEGORIES::is_jewelry($item['brand'], $config)) {
+            // Joya que ya tenía categorías: se le agregan las de su rama que falten (p. ej. el tipo), sin quitar nada.
+            $current = array_map('intval', $product->get_category_ids());
+            $product->set_category_ids(array_values(array_unique(array_merge($current, HSY_CATEGORIES::ids_for($item, $config)))));
         }
         if ($has('name')) {
             $new_name = self::name($item, $config['name_template'], $config);

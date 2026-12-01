@@ -149,8 +149,8 @@ foreach ((new HSY_USE_DATA_CATALOG())->items() as $hsy_it) {
         <th scope="row"><label for="hsy-jewelry-words">Joyas</label></th>
         <td>
             <p><label>Marcas de joyas: si la marca contiene <input type="text" id="hsy-jewelry-words" name="hsy[jewelry_words]" value="<?= esc_attr($config['jewelry_words']) ?>" class="regular-text"></label></p>
-            <p><label>van a la categoría <input type="text" name="hsy[jewelry_category]" value="<?= esc_attr($config['jewelry_category']) ?>" class="regular-text"></label> → Mujer / Hombre según el género.</p>
-            <p class="description">Palabras separadas por coma, sin distinguir mayúsculas ni acentos (p. ej. «Michael Kors Joyas» contiene «joyas»). La categoría y sus subcategorías Mujer / Hombre se crean al importar la primera joya si no existen. Las joyas no llevan las categorías por género de arriba.</p>
+            <p><label>van a la categoría <input type="text" name="hsy[jewelry_category]" value="<?= esc_attr($config['jewelry_category']) ?>" class="regular-text"></label> → Mujer / Hombre según el género → tipo de joya (Aretes, Brazaletes, Collares…).</p>
+            <p class="description">Palabras separadas por coma, sin distinguir mayúsculas ni acentos (p. ej. «Michael Kors Joyas» contiene «joyas»). La categoría, sus subcategorías Mujer / Hombre y, dentro de cada una, la del tipo de joya (el nombre del catálogo en plural: «Brazalete» → Brazaletes) se crean al importar si no existen. A una joya que ya tiene categorías se le agregan las que falten de su rama, sin quitar ninguna. Las joyas no llevan las categorías por género de arriba.</p>
         </td>
     </tr>
     <tr>

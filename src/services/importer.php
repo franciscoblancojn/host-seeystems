@@ -110,9 +110,8 @@ class HSY_IMPORTER
         // Precio (mayor entre mayorista × 2 y PVP, con utilidad mínima) y categoría de descuento por margen;
         // las metas de precio se actualizan siempre (HSY_PRICING).
         HSY_PRICING::apply($product, (float) $item['wholesale'], (float) $item['pvp'], $config, $has('price'));
-        if ($has('stock') && null !== $item['stock']) {
-            $product->set_manage_stock(true);
-            $product->set_stock_quantity(HSY_STOCK::apply($item['stock'], $config['min_stock']));
+        if ($has('stock')) {
+            HSY_STOCK::set_from_item($product, $item, $config['min_stock']);
         }
         if ($has('attributes')) {
             $product->set_attributes(self::attributes($item['attributes']));

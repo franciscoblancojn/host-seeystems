@@ -51,7 +51,7 @@ jQuery(function ($) {
 
     function hsy_busy(value) {
         busy = value;
-        $page.find('#hsy-load, #hsy-import-selected, #hsy-import-all, .hsy-import-one, .hsy-regenerate-one, #hsy-regenerate-selected, #hsy-content-pending, #hsy-publish, #hsy-publish-filtered, #hsy-prices-filtered').prop('disabled', value);
+        $page.find('#hsy-load, #hsy-import-selected, #hsy-import-all, .hsy-import-one, .hsy-regenerate-one, #hsy-regenerate-selected, #hsy-content-pending, #hsy-publish, #hsy-publish-filtered, #hsy-prices-filtered, #hsy-stock-all').prop('disabled', value);
         $('#hsy-spinner').toggleClass('is-active', value);
         if (!value) {
             hsy_update_count();
@@ -491,6 +491,71 @@ jQuery(function ($) {
             hsy_message('#hsy-message', error, 'error');
         }).always(function () {
             hsy_busy(false);
+        });
+    });
+
+    // Actualizar stock: lee el catálogo de nuevo y pasa el stock a todos los importados, por lotes.
+    $page.on('click', '#hsy-stock-all', function () {
+        if (busy || !window.confirm('¿Actualizar el stock de todos los productos importados? Primero se vuelve a leer el catálogo; ' +
+            'luego cada producto toma su stock actual (con la regla del stock mínimo). Precios y textos no cambian.')) {
+            return;
+        }
+        hsy_busy(true);
+        hsy_message('#hsy-message', 'Leyendo el catálogo…', 'info');
+        hsy_post('load', {}).then(function (data) {
+            hsy_set_rows(data);
+            var ids = $.map($.grep(rows, function (r) {
+                return !!r.product_id;
+            }), function (r) {
+                return r.id;
+            });
+            if (!ids.length) {
+                hsy_busy(false);
+                hsy_message('#hsy-message', 'No hay productos importados en el catálogo.', 'error');
+                return;
+            }
+            var total = ids.length;
+            var count = 0;
+            var stats = { changed: 0, same: 0, skipped: 0, errors: 0, last: '' };
+            $('#hsy-progress-ai').prop('hidden', true);
+            hsy_progress(0, total, '#hsy-progress', 'Stock');
+            function next() {
+                if (!ids.length) {
+                    hsy_busy(false);
+                    hsy_render();
+                    hsy_message('#hsy-message', 'Stock actualizado: ' + stats.changed + ' cambiaron, ' + stats.same + ' ya estaban al día' +
+                        (stats.skipped ? ', ' + stats.skipped + ' sin stock en el catálogo (sin cambios)' : '') +
+                        (stats.errors ? ', ' + stats.errors + ' con error (' + stats.last + ').' : '.'), stats.errors ? 'error' : 'ok');
+                    return;
+                }
+                var batch = ids.splice(0, 50);
+                hsy_post('stock', { ids: batch }).then(function (results) {
+                    for (var i = 0; i < results.length; i++) {
+                        var r = results[i];
+                        if (!r.ok) {
+                            stats.errors++;
+                            stats.last = r.message;
+                        } else if (r.skipped) {
+                            stats.skipped++;
+                        } else if (r.changed) {
+                            stats.changed++;
+                        } else {
+                            stats.same++;
+                        }
+                    }
+                }, function (error) {
+                    stats.errors += batch.length;
+                    stats.last = error;
+                }).always(function () {
+                    count += batch.length;
+                    hsy_progress(count, total, '#hsy-progress', 'Stock');
+                    next();
+                });
+            }
+            next();
+        }, function (error) {
+            hsy_busy(false);
+            hsy_message('#hsy-message', error, 'error');
         });
     });
 

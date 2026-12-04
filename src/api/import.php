@@ -22,6 +22,7 @@ class HSY_API_IMPORT
         add_action('wp_ajax_hsy_publishable', [self::class, 'publishable']);
         add_action('wp_ajax_hsy_publish', [self::class, 'publish']);
         add_action('wp_ajax_hsy_prices', [self::class, 'prices']);
+        add_action('wp_ajax_hsy_stock', [self::class, 'stock']);
     }
 
     private static function guard()
@@ -139,6 +140,20 @@ class HSY_API_IMPORT
             $results[$i]['row'] = $texts[$r['product_id']] ?? null;
         }
         wp_send_json_success($results);
+    }
+
+    /** Actualiza el stock de un lote de productos importados (ids del catálogo, máx. 50) con el catálogo guardado. */
+    public static function stock()
+    {
+        self::guard();
+        $ids = array_slice(array_filter(array_map('strval', array_map('sanitize_text_field', (array) wp_unslash($_POST['ids'] ?? [])))), 0, 50);
+        if (!$ids) {
+            wp_send_json_error('No hay productos.');
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
+        wp_send_json_success(HSY_STOCK::sync($ids));
     }
 
     /** Quita la pausa por límite de uso de una conexión de IA. */

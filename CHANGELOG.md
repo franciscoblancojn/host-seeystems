@@ -4,6 +4,12 @@ Todos los cambios importantes del plugin Host Seeystems. Formato basado en [Keep
 
 > ✍️ Antes de publicar, agrega arriba una sección `## [Sin publicar]` con los cambios. `npm run push-v -- patch|minor|major` la renombra a `## [X.Y.Z] - fecha`, y no publica si esa sección no existe.
 
+## [1.12.0] - 2026-12-04
+
+### Añadido
+
+- Botón «Actualizar stock de todos los importados» en Productos: vuelve a leer el catálogo y pasa a cada producto importado su stock actual (menos lo reservado y con la regla del stock mínimo), por lotes de 50. Solo guarda los que cambian y deja cada cambio en el log (`stock_actualizado`). No toca precios, textos ni categorías.
+
 ## [1.11.0] - 2026-11-30
 
 ### ✨ Añadido

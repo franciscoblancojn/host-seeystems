@@ -64,6 +64,8 @@ $catalog = new HSY_USE_DATA_CATALOG();
 
     <div class="hsy-toolbar">
         <button type="button" class="button button-primary" id="hsy-load">Cargar productos del catálogo</button>
+        <button type="button" class="button" id="hsy-stock-all"
+            title="Vuelve a leer el catálogo y pone en cada producto importado su stock actual (menos lo reservado y con la regla del stock mínimo). No toca precios, textos ni categorías.">Actualizar stock de todos los importados</button>
         <span class="hsy-muted" id="hsy-fetched"><?= $catalog->fetched_at() ? esc_html('Última lectura: ' . wp_date('Y-m-d H:i', $catalog->fetched_at())) : '' ?></span>
         <span class="spinner" id="hsy-spinner"></span>
     </div>

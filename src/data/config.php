@@ -31,6 +31,9 @@ class HSY_USE_DATA_CONFIG extends HSY_USE_DATA_BASE
         'type_jewelry' => '',      // {tipo} de las joyas ('' = el nombre del catálogo ya es el tipo: «Aretes»)
         // Stock mínimo: con min_stock unidades o menos el producto importado queda con stock 0.
         'min_stock' => 3,
+        // Actualización automática del stock de los importados cada stock_auto_days días (HSY_HOOK_STOCK_AUTO).
+        'stock_auto' => 0,
+        'stock_auto_days' => 3,
         // Precio y categorías de descuento (HSY_PRICING).
         'profit_margin' => 20,      // utilidad mínima sobre el mayorista, en % (precio con descuentos > mayorista × 1,20)
         'global_discount' => 27,    // descuento que otro plugin aplica a todos, en %
@@ -181,6 +184,8 @@ class HSY_USE_DATA_CONFIG extends HSY_USE_DATA_BASE
             $out['type_watch'] = sanitize_text_field($input['type_watch'] ?? self::DEFAULTS['type_watch']);
             $out['type_jewelry'] = sanitize_text_field($input['type_jewelry'] ?? self::DEFAULTS['type_jewelry']);
             $out['min_stock'] = max(0, (int) ($input['min_stock'] ?? self::DEFAULTS['min_stock']));
+            $out['stock_auto'] = empty($input['stock_auto']) ? 0 : 1;
+            $out['stock_auto_days'] = max(1, (int) ($input['stock_auto_days'] ?? self::DEFAULTS['stock_auto_days']));
             $out['profit_margin'] = max(0, (float) str_replace(',', '.', (string) ($input['profit_margin'] ?? 20)));
             $out['global_discount'] = min(95, max(0, (float) str_replace(',', '.', (string) ($input['global_discount'] ?? 27))));
             $out['discount_combine'] = 'chain' === ($input['discount_combine'] ?? '') ? 'chain' : 'sum';

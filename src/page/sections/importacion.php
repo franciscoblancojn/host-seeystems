@@ -263,7 +263,7 @@ $hsy_cat_tree = HSY_CATEGORIES::tree();
     </tr>
 </table>
 
-<h2>Stock mínimo</h2>
+<h2>Stock</h2>
 <table class="form-table" role="presentation">
     <tr>
         <th scope="row"><label for="hsy-min-stock">Stock mínimo</label></th>
@@ -275,6 +275,38 @@ $hsy_cat_tree = HSY_CATEGORIES::tree();
                 <li>Solo afecta a los productos importados (meta <code><?= esc_html(HSY_IMPORTED_META) ?></code>). Los demás productos de la tienda no cambian.</li>
                 <li>Los productos marcados «SIN STOCK» en el catálogo se importan siempre con stock 0.</li>
                 <li>0 = sin mínimo: se importa la cantidad tal cual.</li>
+            </ul>
+        </td>
+    </tr>
+    <tr>
+        <th scope="row">Actualización automática</th>
+        <td>
+            <?php
+            $hsy_stock_state = HSY_HOOK_STOCK_AUTO::state();
+            $hsy_stock_fmt = function ($ts) {
+                return $ts ? wp_date('Y-m-d H:i', $ts) : '—';
+            };
+            ?>
+            <label><input type="checkbox" name="hsy[stock_auto]" value="1" <?php checked(!empty($config['stock_auto'])); ?>>
+                Actualización de stock de productos importados automática</label>
+            <p>Cada <input type="number" name="hsy[stock_auto_days]" value="<?= esc_attr($config['stock_auto_days']) ?>" min="1" step="1" class="small-text"> días</p>
+            <ul class="hsy-help">
+                <li>Vuelve a leer el catálogo y pasa a cada producto importado su stock actual, con la regla del stock mínimo (lo mismo que el botón «Actualizar stock de todos los importados» de Productos). No toca precios, textos ni categorías.</li>
+                <li>Usa WP-Cron: se revisa cada hora y corre cuando pasaron los días indicados desde la última vez. Necesita visitas al sitio o un cron real del servidor que llame a <code>wp-cron.php</code>.</li>
+                <?php if (!empty($config['stock_auto'])) : ?>
+                    <li>
+                        Última: <strong><?= esc_html($hsy_stock_fmt($hsy_stock_state['last'])) ?></strong>
+                        <?php if ($hsy_stock_state['queue']) : ?>
+                            (en curso, faltan <?= count($hsy_stock_state['queue']) ?> productos)
+                        <?php elseif ($hsy_stock_state['finished'] && $hsy_stock_state['stats']) : ?>
+                            — <?= (int) ($hsy_stock_state['stats']['changed'] ?? 0) ?> cambiaron, <?= (int) ($hsy_stock_state['stats']['same'] ?? 0) ?> sin cambios<?= !empty($hsy_stock_state['stats']['errors']) ? ', ' . (int) $hsy_stock_state['stats']['errors'] . ' con error' : '' ?>
+                        <?php endif; ?>
+                        · Próxima: <strong><?= esc_html($hsy_stock_fmt(HSY_HOOK_STOCK_AUTO::next_run($config))) ?></strong>
+                    </li>
+                    <?php if ($hsy_stock_state['error']) : ?>
+                        <li class="hsy-warning">Último error al leer el catálogo: <?= esc_html($hsy_stock_state['error']) ?> (se reintenta cada hora).</li>
+                    <?php endif; ?>
+                <?php endif; ?>
             </ul>
         </td>
     </tr>

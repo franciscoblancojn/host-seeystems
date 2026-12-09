@@ -4,6 +4,12 @@ Todos los cambios importantes del plugin Host Seeystems. Formato basado en [Keep
 
 > ✍️ Antes de publicar, agrega arriba una sección `## [Sin publicar]` con los cambios. `npm run push-v -- patch|minor|major` la renombra a `## [X.Y.Z] - fecha`, y no publica si esa sección no existe.
 
+## [1.13.0] - 2026-12-09
+
+### Añadido
+
+- Actualización automática del stock (Importación → Stock): casilla «Actualización de stock de productos importados automática» y cada cuántos días (3 por defecto). Con WP-Cron vuelve a leer el catálogo y actualiza el stock de todos los importados por tandas, igual que el botón de Productos. La sección muestra la última y la próxima actualización. Desactivada por defecto.
+
 ## [1.12.0] - 2026-12-04
 
 ### Añadido

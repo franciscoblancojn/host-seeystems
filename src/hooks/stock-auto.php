@@ -7,7 +7,10 @@
  * vuelve a leer el catálogo y deja en cola los productos importados que siguen en él. La cola se procesa
  * por tandas (HSY_STOCK::sync, el mismo que el botón «Actualizar stock») en eventos sueltos seguidos
  * (hsy_stock_auto_batch), para no pasar el tiempo máximo de una petición.
- * Estado en la opción HSY_STOCK_AUTO: last (inicio de la última vuelta), queue, stats, error.
+ * Al final, los importados que ya no están en el catálogo pasan a 0 (HSY_STOCK::zero_missing), salvo que la
+ * lectura parezca incompleta frente a la última buena (reference).
+ * Estado en la opción HSY_STOCK_AUTO: last (inicio de la última vuelta), queue, missing (por poner en 0),
+ * reference (productos de la última lectura completa), stats, error, warning.
  */
 class HSY_HOOK_STOCK_AUTO
 {
@@ -53,12 +56,21 @@ class HSY_HOOK_STOCK_AUTO
 
     public static function state()
     {
-        return wp_parse_args((array) get_option(self::OPTION, []), ['last' => 0, 'finished' => 0, 'queue' => [], 'stats' => [], 'error' => '']);
+        return wp_parse_args((array) get_option(self::OPTION, []), ['last' => 0, 'finished' => 0, 'queue' => [], 'missing' => [], 'reference' => 0, 'stats' => [], 'error' => '', 'warning' => '']);
     }
 
     private static function save($state)
     {
         update_option(self::OPTION, $state, false);
+    }
+
+    /** Guarda la lectura actual como completa (la confirmó una persona con el botón «Actualizar stock»). */
+    public static function accept_catalog()
+    {
+        $state = self::state();
+        $state['reference'] = count((new HSY_USE_DATA_CATALOG())->items());
+        $state['warning'] = '';
+        self::save($state);
     }
 
     /** Siguiente actualización completa (timestamp) según la última y el intervalo. */
@@ -77,7 +89,7 @@ class HSY_HOOK_STOCK_AUTO
             return;
         }
         $state = self::state();
-        if ($state['queue']) {
+        if ($state['queue'] || $state['missing']) {
             self::process();
             return;
         }
@@ -88,6 +100,8 @@ class HSY_HOOK_STOCK_AUTO
             return;
         }
         set_transient(self::LOCK, 1, 10 * MINUTE_IN_SECONDS);
+        // Referencia: la última lectura completa o, la primera vez, el catálogo que ya estaba guardado.
+        $reference = $state['reference'] ?: count((new HSY_USE_DATA_CATALOG())->items());
         $count = HSY_CATALOG_SERVICE::refresh();
         delete_transient(self::LOCK);
         if (is_wp_error($count)) {
@@ -98,15 +112,19 @@ class HSY_HOOK_STOCK_AUTO
             return;
         }
         $catalog = (new HSY_USE_DATA_CATALOG())->items();
+        $complete = HSY_STOCK::is_complete($count, $reference);
         $state = [
             'last' => time(),
             'finished' => 0,
             'queue' => array_values(array_map('strval', array_keys(array_intersect_key(HSY_IMPORTER::imported_map(), $catalog)))),
-            'stats' => ['changed' => 0, 'same' => 0, 'skipped' => 0, 'errors' => 0],
+            'missing' => $complete ? HSY_STOCK::missing_ids() : [],
+            'reference' => $complete ? $count : $reference,
+            'stats' => ['changed' => 0, 'same' => 0, 'skipped' => 0, 'errors' => 0, 'missing' => 0],
             'error' => '',
+            'warning' => $complete ? '' : sprintf('El catálogo trajo %d productos y la última lectura completa tenía %d: no se puso en 0 ningún producto retirado.', $count, $reference),
         ];
         self::save($state);
-        HSY_LOG_SERVICE::add('stock_auto_inicio', ['catalogo' => $count, 'importados' => count($state['queue'])]);
+        HSY_LOG_SERVICE::add('stock_auto_inicio', ['catalogo' => $count, 'importados' => count($state['queue']), 'retirados' => count($state['missing']), 'aviso' => $state['warning']]);
         self::process();
     }
 
@@ -127,8 +145,15 @@ class HSY_HOOK_STOCK_AUTO
             }
             self::save($state); // si el proceso se corta, la cola sigue desde aquí
         }
+        while (!$state['queue'] && $state['missing'] && time() - $start < self::MAX_SECONDS) {
+            $batch = array_splice($state['missing'], 0, self::BATCH);
+            foreach (HSY_STOCK::zero_missing($batch) as $r) {
+                $state['stats']['missing'] = ($state['stats']['missing'] ?? 0) + ($r['changed'] ? 1 : 0);
+            }
+            self::save($state);
+        }
         delete_transient(self::LOCK);
-        if ($state['queue']) {
+        if ($state['queue'] || $state['missing']) {
             if (!wp_next_scheduled(self::BATCH_HOOK)) {
                 wp_schedule_single_event(time() + 30, self::BATCH_HOOK);
             }

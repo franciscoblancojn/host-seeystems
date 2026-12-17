@@ -494,6 +494,43 @@ jQuery(function ($) {
         });
     });
 
+    // Importados que el proveedor retiró del catálogo y siguen con stock: se muestran y, si se confirma, pasan a 0.
+    function hsy_stock_missing(done, fail) {
+        hsy_post('stock_missing', {}).then(function (data) {
+            var list = data.rows || [];
+            var zeroed = 0;
+            if (!list.length) {
+                done(0);
+                return;
+            }
+            var names = $.map(list.slice(0, 15), function (r) {
+                return r.sku + ' (' + (r.stock === null ? 'sin cantidad' : r.stock) + ')';
+            }).join(', ') + (list.length > 15 ? '… y ' + (list.length - 15) + ' más' : '');
+            if (!window.confirm(list.length + ' productos importados tienen stock pero ya no están en el catálogo (que hoy trae ' + data.catalog +
+                ' productos):\n\n' + names + '\n\n¿Ponerlos en 0? Si el catálogo parece incompleto, cancela.')) {
+                done(0);
+                return;
+            }
+            var ids = $.map(list, function (r) {
+                return r.product_id;
+            });
+            (function next() {
+                if (!ids.length) {
+                    done(zeroed);
+                    return;
+                }
+                hsy_post('stock_missing_zero', { ids: ids.splice(0, 50) }).then(function (results) {
+                    zeroed += $.grep(results, function (r) {
+                        return r.changed;
+                    }).length;
+                }, fail).always(next);
+            })();
+        }, function (error) {
+            fail(error);
+            done(0);
+        });
+    }
+
     // Actualizar stock: lee el catálogo de nuevo y pasa el stock a todos los importados, por lotes.
     $page.on('click', '#hsy-stock-all', function () {
         if (busy || !window.confirm('¿Actualizar el stock de todos los productos importados? Primero se vuelve a leer el catálogo; ' +
@@ -521,11 +558,17 @@ jQuery(function ($) {
             hsy_progress(0, total, '#hsy-progress', 'Stock');
             function next() {
                 if (!ids.length) {
-                    hsy_busy(false);
-                    hsy_render();
-                    hsy_message('#hsy-message', 'Stock actualizado: ' + stats.changed + ' cambiaron, ' + stats.same + ' ya estaban al día' +
-                        (stats.skipped ? ', ' + stats.skipped + ' sin stock en el catálogo (sin cambios)' : '') +
-                        (stats.errors ? ', ' + stats.errors + ' con error (' + stats.last + ').' : '.'), stats.errors ? 'error' : 'ok');
+                    hsy_stock_missing(function (zeroed) {
+                        hsy_busy(false);
+                        hsy_render();
+                        hsy_message('#hsy-message', 'Stock actualizado: ' + stats.changed + ' cambiaron, ' + stats.same + ' ya estaban al día' +
+                            (stats.skipped ? ', ' + stats.skipped + ' sin stock en el catálogo (sin cambios)' : '') +
+                            (stats.errors ? ', ' + stats.errors + ' con error (' + stats.last + ')' : '') +
+                                (zeroed ? ', ' + zeroed + ' retirados del catálogo pasaron a 0' : '') + '.', stats.errors ? 'error' : 'ok');
+                    }, function (error) {
+                        stats.errors++;
+                        stats.last = error;
+                    });
                     return;
                 }
                 var batch = ids.splice(0, 50);

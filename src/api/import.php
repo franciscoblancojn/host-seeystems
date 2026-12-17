@@ -23,6 +23,8 @@ class HSY_API_IMPORT
         add_action('wp_ajax_hsy_publish', [self::class, 'publish']);
         add_action('wp_ajax_hsy_prices', [self::class, 'prices']);
         add_action('wp_ajax_hsy_stock', [self::class, 'stock']);
+        add_action('wp_ajax_hsy_stock_missing', [self::class, 'stock_missing']);
+        add_action('wp_ajax_hsy_stock_missing_zero', [self::class, 'stock_missing_zero']);
     }
 
     private static function guard()
@@ -154,6 +156,31 @@ class HSY_API_IMPORT
             @set_time_limit(120);
         }
         wp_send_json_success(HSY_STOCK::sync($ids));
+    }
+
+    /** Productos importados con stock que ya no están en el catálogo guardado. No escribe nada. */
+    public static function stock_missing()
+    {
+        self::guard();
+        $rows = [];
+        foreach (HSY_STOCK::missing_ids() as $id) {
+            $product = wc_get_product($id);
+            $rows[] = ['product_id' => $id, 'sku' => $product->get_sku(), 'stock' => $product->get_stock_quantity()];
+        }
+        wp_send_json_success(['rows' => $rows, 'catalog' => count((new HSY_USE_DATA_CATALOG())->items())]);
+    }
+
+    /** Pone en 0 un lote de esos productos (máx. 50). */
+    public static function stock_missing_zero()
+    {
+        self::guard();
+        $ids = array_slice(array_filter(array_map('absint', (array) wp_unslash($_POST['ids'] ?? []))), 0, 50);
+        if (!$ids) {
+            wp_send_json_error('No hay productos.');
+        }
+        $results = HSY_STOCK::zero_missing($ids);
+        HSY_HOOK_STOCK_AUTO::accept_catalog();
+        wp_send_json_success($results);
     }
 
     /** Quita la pausa por límite de uso de una conexión de IA. */

@@ -4,6 +4,12 @@ Todos los cambios importantes del plugin Host Seeystems. Formato basado en [Keep
 
 > ✍️ Antes de publicar, agrega arriba una sección `## [Sin publicar]` con los cambios. `npm run push-v -- patch|minor|major` la renombra a `## [X.Y.Z] - fecha`, y no publica si esa sección no existe.
 
+## [1.13.1] - 2026-12-16
+
+### Añadido
+
+- Productos retirados del catálogo: un producto importado que ya no está en él (ni por id ni por referencia) pasa a stock 0, en la actualización automática y, con confirmación, en el botón «Actualizar stock de todos los importados». Si vuelve al catálogo, recupera su stock. Con una lectura que trae menos del 80 % de los productos de la última completa no se agota ninguno y se avisa en Importación → Stock.
+
 ## [1.13.0] - 2026-12-09
 
 ### Añadido

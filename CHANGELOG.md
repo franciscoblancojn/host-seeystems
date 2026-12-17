@@ -4,6 +4,12 @@ Todos los cambios importantes del plugin Host Seeystems. Formato basado en [Keep
 
 > ✍️ Antes de publicar, agrega arriba una sección `## [Sin publicar]` con los cambios. `npm run push-v -- patch|minor|major` la renombra a `## [X.Y.Z] - fecha`, y no publica si esa sección no existe.
 
+## [1.13.2] - 2026-12-16
+
+### Corregido
+
+- «Actualizar stock de todos los importados»: los productos retirados del catálogo se muestran en un aviso fijo con la lista completa y su botón «Poner en 0», en lugar de una segunda ventana de confirmación que el navegador podía descartar sin que se notara.
+
 ## [1.13.1] - 2026-12-16
 
 ### Añadido

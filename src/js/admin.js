@@ -51,7 +51,7 @@ jQuery(function ($) {
 
     function hsy_busy(value) {
         busy = value;
-        $page.find('#hsy-load, #hsy-import-selected, #hsy-import-all, .hsy-import-one, .hsy-regenerate-one, #hsy-regenerate-selected, #hsy-content-pending, #hsy-publish, #hsy-publish-filtered, #hsy-prices-filtered, #hsy-stock-all').prop('disabled', value);
+        $page.find('#hsy-load, #hsy-import-selected, #hsy-import-all, .hsy-import-one, .hsy-regenerate-one, #hsy-regenerate-selected, #hsy-content-pending, #hsy-publish, #hsy-publish-filtered, #hsy-prices-filtered, #hsy-stock-all, #hsy-missing-zero').prop('disabled', value);
         $('#hsy-spinner').toggleClass('is-active', value);
         if (!value) {
             hsy_update_count();
@@ -494,42 +494,58 @@ jQuery(function ($) {
         });
     });
 
-    // Importados que el proveedor retiró del catálogo y siguen con stock: se muestran y, si se confirma, pasan a 0.
+    // Importados que el proveedor retiró del catálogo y siguen con stock: aviso fijo con la lista y un botón para
+    // ponerlos en 0. No usa window.confirm: al final de un proceso largo el navegador puede descartarlo.
+    var missingIds = [];
+
     function hsy_stock_missing(done, fail) {
         hsy_post('stock_missing', {}).then(function (data) {
             var list = data.rows || [];
-            var zeroed = 0;
-            if (!list.length) {
-                done(0);
-                return;
-            }
-            var names = $.map(list.slice(0, 15), function (r) {
-                return r.sku + ' (' + (r.stock === null ? 'sin cantidad' : r.stock) + ')';
-            }).join(', ') + (list.length > 15 ? '… y ' + (list.length - 15) + ' más' : '');
-            if (!window.confirm(list.length + ' productos importados tienen stock pero ya no están en el catálogo (que hoy trae ' + data.catalog +
-                ' productos):\n\n' + names + '\n\n¿Ponerlos en 0? Si el catálogo parece incompleto, cancela.')) {
-                done(0);
-                return;
-            }
-            var ids = $.map(list, function (r) {
+            missingIds = $.map(list, function (r) {
                 return r.product_id;
             });
-            (function next() {
-                if (!ids.length) {
-                    done(zeroed);
-                    return;
-                }
-                hsy_post('stock_missing_zero', { ids: ids.splice(0, 50) }).then(function (results) {
-                    zeroed += $.grep(results, function (r) {
-                        return r.changed;
-                    }).length;
-                }, fail).always(next);
-            })();
+            $('#hsy-missing').prop('hidden', !list.length);
+            $('#hsy-missing-text').text(list.length + ' productos importados tienen stock pero ya no están en el catálogo (que hoy trae ' +
+                data.catalog + ' productos): ' + $.map(list, function (r) {
+                    return r.sku + ' (' + (r.stock === null ? 'sin cantidad' : r.stock) + ')';
+                }).join(', ') + '. Si el catálogo parece incompleto, no los pongas en 0.');
+            $('#hsy-missing-count').text(list.length);
+            done(list.length);
         }, function (error) {
             fail(error);
             done(0);
         });
     }
+
+    $page.on('click', '#hsy-missing-zero', function () {
+        if (busy || !missingIds.length) {
+            return;
+        }
+        var ids = missingIds.slice();
+        var zeroed = 0;
+        var last = '';
+        hsy_busy(true);
+        (function next() {
+            if (!ids.length) {
+                hsy_busy(false);
+                // Se vuelve a preguntar al servidor: el aviso solo desaparece si de verdad quedaron en 0.
+                hsy_stock_missing(function (left) {
+                    hsy_message('#hsy-message', zeroed + ' productos retirados del catálogo pasaron a 0' +
+                        (left ? ', ' + left + ' siguen con stock' : '') + (last ? ' (' + last + ')' : '') + '.', left || last ? 'error' : 'ok');
+                }, function (error) {
+                    last = error;
+                });
+                return;
+            }
+            hsy_post('stock_missing_zero', { ids: ids.splice(0, 50) }).then(function (results) {
+                zeroed += $.grep(results, function (r) {
+                    return r.changed;
+                }).length;
+            }, function (error) {
+                last = error;
+            }).always(next);
+        })();
+    });
 
     // Actualizar stock: lee el catálogo de nuevo y pasa el stock a todos los importados, por lotes.
     $page.on('click', '#hsy-stock-all', function () {
@@ -558,13 +574,13 @@ jQuery(function ($) {
             hsy_progress(0, total, '#hsy-progress', 'Stock');
             function next() {
                 if (!ids.length) {
-                    hsy_stock_missing(function (zeroed) {
+                    hsy_stock_missing(function (missing) {
                         hsy_busy(false);
                         hsy_render();
                         hsy_message('#hsy-message', 'Stock actualizado: ' + stats.changed + ' cambiaron, ' + stats.same + ' ya estaban al día' +
                             (stats.skipped ? ', ' + stats.skipped + ' sin stock en el catálogo (sin cambios)' : '') +
                             (stats.errors ? ', ' + stats.errors + ' con error (' + stats.last + ')' : '') +
-                                (zeroed ? ', ' + zeroed + ' retirados del catálogo pasaron a 0' : '') + '.', stats.errors ? 'error' : 'ok');
+                            '.' + (missing ? ' Falta decidir ' + missing + ' retirados del catálogo (abajo).' : ''), stats.errors ? 'error' : 'ok');
                     }, function (error) {
                         stats.errors++;
                         stats.last = error;

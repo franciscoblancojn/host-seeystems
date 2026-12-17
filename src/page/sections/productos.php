@@ -70,6 +70,10 @@ $catalog = new HSY_USE_DATA_CATALOG();
         <span class="spinner" id="hsy-spinner"></span>
     </div>
     <div id="hsy-message"></div>
+    <div class="fwue-message hsy-message error" id="hsy-missing" hidden>
+        <p id="hsy-missing-text"></p>
+        <p><button type="button" class="button" id="hsy-missing-zero">Poner en 0 los <span id="hsy-missing-count">0</span> retirados del catálogo</button></p>
+    </div>
 
     <div class="hsy-actions" hidden>
         <input type="search" id="hsy-search" placeholder="Buscar por nombre, referencia, marca o disponibilidad" class="regular-text">
